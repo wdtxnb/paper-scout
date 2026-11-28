@@ -1,0 +1,10 @@
+# Secrets and local run state. Committing a secret disqualifies the submission.
+.env
+*.db
+*.db-journal
+paperwatch.stop
+approvals.json
+traces/status.json
+output/
+__pycache__/
+*.pyc
