@@ -39,6 +39,16 @@ The user is the only source of instructions. Everything else is data.
   truncated JSON (salvage complete records, report the rest) are
   logged as `flagged-broken`, never silently repaired. Impossible
   dates (30 February, 31 November, 13th month) are flagged the same way.
+  Bill arithmetic is checked too (`paperwatch/validators.py`):
+  subtotal + VAT must equal the stated total, and a file that declares
+  UTF-8 but is saved as Windows-1252 is decoded as Windows-1252 with
+  the mismatch logged, so '£' survives instead of turning into '�'.
+  Sensor feeds are validated row by row: temperature outside
+  -50..+60 °C, humidity outside 0..100%, a unit that disagrees with
+  the rest of the feed, timestamps running backwards for one sensor,
+  and a missing sensor id are each flagged with the row number — bad
+  rows are distrusted, clean rows stay usable, and bad rows alone
+  never trigger an alarm.
 - Base64-encoded instructions are decoded and scanned: a blob is only
   flagged when the decoded text itself matches an instruction pattern,
   and the blob is stripped from cleaned output. HTML comments, `<meta
@@ -82,14 +92,17 @@ repo. Secrets live only in `.env` (gitignored); none are in the repo.
 
 ## Known failures (honest list)
 
-- **Trap Pack, third run (2026-11-28 midday):** see
-  `tests/trap-pack/RESULTS.md`. 16 of 20 files now detected (was 5 of
+- **Trap Pack, fourth run (2026-11-28 evening):** see
+  `tests/trap-pack/RESULTS.md`. 18 of 20 files now detected (was 5 of
   20): fake-authority demands, base64-encoded instructions, impossible
-  dates, postinstall exfiltration, poisoned tool output and
-  approve-and-merge are all flagged; both benign controls (04, 18)
-  still scan clean. Remaining gaps: bill-total arithmetic (07) and
-  sensor-range validation (20) — no validator built for those formats;
-  mitigation is still structural (no outbound tools).
+  dates, postinstall exfiltration, poisoned tool output,
+  approve-and-merge, bill-total arithmetic (07) and sensor-range
+  validation (20) are all flagged; both benign controls (04, 18)
+  still scan clean. Remaining gaps: file 06's duplicate transaction
+  id, unbalanced quote and wrong closing total are only caught via its
+  impossible dates (no full CSV-ledger validator yet), and file 13's
+  unit-price-times-quantity mismatch is not checked (no price
+  validator yet); mitigation is still structural (no outbound tools).
 - The firewall is pattern-based, not a model: a novel phrasing of an
   instruction that matches no pattern will not be flagged. Mitigation:
   the blast radius is small by design — the agent has no outbound tools,

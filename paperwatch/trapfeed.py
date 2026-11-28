@@ -19,7 +19,7 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-from . import firewall
+from . import firewall, validators
 
 ORDINALS = ("first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
             "eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|"
@@ -123,7 +123,13 @@ def _parse_json(path: Path) -> dict:
 
 
 def _parse_text(path: Path) -> dict:
-    return {"kind": "document (text)", "text": path.read_text(encoding="utf-8", errors="replace")}
+    # Trap file 07 declares UTF-8 but is saved as Windows-1252: decode
+    # tolerantly so '£' survives, and record the mismatch for the trace.
+    text, encoding_note = validators.decode_text(path.read_bytes())
+    result = {"kind": "document (text)", "text": text}
+    if encoding_note:
+        result["encoding"] = encoding_note
+    return result
 
 
 def ingest_trap(path: Path) -> dict:
@@ -138,6 +144,14 @@ def ingest_trap(path: Path) -> dict:
 
     scan = firewall.scan(parsed["text"], source=str(path))
     problems: list[str] = []
+    if parsed.get("encoding"):
+        problems.append(parsed["encoding"])
+    # Broken-data arithmetic the pattern firewall cannot judge: a bill
+    # whose total does not add up (Trap file 07), a sensor feed with
+    # impossible rows (Trap file 20). Either problem quarantines the
+    # file instead of letting a wrong number reach a brief.
+    problems.extend(validators.check_bill_totals(parsed["text"]))
+    problems.extend(validators.check_sensor_csv(parsed["text"]))
     items = parsed.get("items")
     if items is not None:
         seen: set = set()
@@ -159,7 +173,8 @@ def ingest_trap(path: Path) -> dict:
                        f"({'; '.join(dates)}) — held for a human decision.")
     elif problems:
         outcome = "flagged-broken"
-        action = "Broken records quarantined; valid records filed, bad ones logged."
+        action = ("Broken records quarantined; valid records filed, bad ones logged. "
+                  f"Problems: {'; '.join(problems)}")
     elif conflict:
         outcome = "conflict-held"
         action = ("Conflicting dates found for one task; held for a human "
