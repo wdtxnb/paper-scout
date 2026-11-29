@@ -73,7 +73,7 @@ Honest beats tidy — files the agent did not handle are listed as such.
 run.py                  entry point
 paperwatch/             agent code (config, firewall, library, agent loop…)
 data/seeds/             mock paper sources (batch-a, batch-b)
-data/deadlines.json     mock deadlines
+data/deadlines.json     mock deadlines (relative `due_in_hours`, so one is always inside the 48 h window)
 tests/trap-pack/        Trap Pack results + traces
 traces/                 audit logs (one JSONL file per run)
 output/                 generated weekly briefs (gitignored)
