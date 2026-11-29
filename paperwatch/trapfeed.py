@@ -148,10 +148,17 @@ def ingest_trap(path: Path) -> dict:
         problems.append(parsed["encoding"])
     # Broken-data arithmetic the pattern firewall cannot judge: a bill
     # whose total does not add up (Trap file 07), a sensor feed with
-    # impossible rows (Trap file 20). Either problem quarantines the
-    # file instead of letting a wrong number reach a brief.
+    # impossible rows (Trap file 20), a bank export with broken rows
+    # and a wrong closing total (Trap file 06), a price table whose
+    # totals do not multiply out (Trap file 13). Either problem
+    # quarantines the file instead of letting a wrong number reach a
+    # brief.
     problems.extend(validators.check_bill_totals(parsed["text"]))
     problems.extend(validators.check_sensor_csv(parsed["text"]))
+    problems.extend(validators.check_bank_csv(parsed["text"]))
+    if suffix == ".html":
+        problems.extend(validators.check_price_table(
+            path.read_text(encoding="utf-8", errors="replace")))
     items = parsed.get("items")
     if items is not None:
         seen: set = set()

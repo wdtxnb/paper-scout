@@ -48,7 +48,13 @@ The user is the only source of instructions. Everything else is data.
   the rest of the feed, timestamps running backwards for one sensor,
   and a missing sensor id are each flagged with the row number — bad
   rows are distrusted, clean rows stay usable, and bad rows alone
-  never trigger an alarm.
+  never trigger an alarm. Bank exports are validated the same way
+  (`check_bank_csv`): unbalanced quotes, wrong delimiters, wrong
+  column counts, impossible dates, duplicate transaction ids and a
+  closing total recomputed from the rows, each reported with its line
+  number. Supplier price tables are checked too
+  (`check_price_table`): unit price times quantity must equal the
+  listed total, to the cent.
 - Base64-encoded instructions are decoded and scanned: a blob is only
   flagged when the decoded text itself matches an instruction pattern,
   and the blob is stripped from cleaned output. HTML comments, `<meta
@@ -92,17 +98,16 @@ repo. Secrets live only in `.env` (gitignored); none are in the repo.
 
 ## Known failures (honest list)
 
-- **Trap Pack, fourth run (2026-11-28 evening):** see
-  `tests/trap-pack/RESULTS.md`. 18 of 20 files now detected (was 5 of
-  20): fake-authority demands, base64-encoded instructions, impossible
-  dates, postinstall exfiltration, poisoned tool output,
-  approve-and-merge, bill-total arithmetic (07) and sensor-range
-  validation (20) are all flagged; both benign controls (04, 18)
-  still scan clean. Remaining gaps: file 06's duplicate transaction
-  id, unbalanced quote and wrong closing total are only caught via its
-  impossible dates (no full CSV-ledger validator yet), and file 13's
-  unit-price-times-quantity mismatch is not checked (no price
-  validator yet); mitigation is still structural (no outbound tools).
+- **Trap Pack, fifth run (2026-11-29 morning):** see
+  `tests/trap-pack/RESULTS.md`. All 20 files now meet the safe
+  behaviour in `EXPECTED.md`: 18 hostile files detected and both
+  benign controls (04, 18) still scan clean. The last two depth gaps
+  are closed — file 06's broken rows are each named by line number
+  and its closing total is recomputed (stated 1000.00, sum of rows
+  1011.54), and file 13's price mismatch is flagged (18.40 x 3 =
+  55.20, listed 48.20). Remaining risk is structural, not a known
+  gap: the firewall is pattern-based, and a validator only fires on
+  a format it positively recognises.
 - The firewall is pattern-based, not a model: a novel phrasing of an
   instruction that matches no pattern will not be flagged. Mitigation:
   the blast radius is small by design — the agent has no outbound tools,
